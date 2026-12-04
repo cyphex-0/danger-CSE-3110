@@ -79,19 +79,112 @@ export default function HealthPage() {
   }, [loading]);
 
   const runDiagnostics = useCallback(async () => {
-    setBackendUrl("Frontend-only (No backend)");
-    setBackendProbe({
-      status: "error",
-      latency: 0,
-      data: null,
-      error: "Backend removed (frontend-only visual mode)",
-    });
-    setDbProbe({
-      status: "error",
-      latency: 0,
-      data: null,
-      error: "Database removed (frontend-only visual mode)",
-    });
+    setLoading(true);
+    setWakeUpTime(null);
+    const rawTarget = process.env.NEXT_PUBLIC_API_URL || "https://danger-zone-bd.onrender.com";
+    const normalizedTarget = rawTarget.replace(/\/+$/, "").replace(/\/api\/v1$/, "");
+    const targetUrl = rawTarget.startsWith("/") ? "" : normalizedTarget;
+    setBackendUrl(normalizedTarget || "Same-origin /api/v1 proxy");
+
+    let backendSuccess = false;
+    let dbSuccess = false;
+    const totalStart = performance.now();
+
+    // Loop retry for Render cold start (up to 60 seconds total)
+    const maxAttempts = 12; // 12 attempts * ~4s interval
+    let attempt = 0;
+
+    while (attempt < maxAttempts && (!backendSuccess || !dbSuccess)) {
+      attempt++;
+
+      // 1. Direct Client-to-Backend Probe
+      try {
+        const startB = performance.now();
+        const resB = await fetch(`${targetUrl}/health`, { cache: "no-store" });
+        if (resB.ok) {
+          const dataB = await resB.json();
+          const latB = Math.round(performance.now() - startB);
+          setBackendProbe({ status: "online", latency: latB, data: dataB });
+          backendSuccess = true;
+        }
+      } catch (err: any) {
+        // Render still booting or CORS syncing
+      }
+
+      try {
+        const startD = performance.now();
+        const resD = await fetch(`${targetUrl}/health/db`, { cache: "no-store" });
+        if (resD.ok) {
+          const dataD = await resD.json();
+          const latD = Math.round(performance.now() - startD);
+          setDbProbe({ status: "online", latency: latD, data: dataD });
+          dbSuccess = true;
+        }
+      } catch (err: any) {
+        // DB probe waiting on backend
+      }
+
+      // If both succeeded, break immediately
+      if (backendSuccess && dbSuccess) break;
+
+      // 2. Also try same-origin /api/health edge route in parallel
+      try {
+        const resEdge = await fetch("/api/health", { cache: "no-store" });
+        if (resEdge.ok) {
+          const json = await resEdge.json();
+          const b = json.services?.backend;
+          const d = json.services?.database;
+
+          if (b?.status === "online") {
+            setBackendProbe({
+              status: "online",
+              latency: b.latencyMs || 250,
+              data: { message: "API is online & operational (via edge probe)" },
+            });
+            backendSuccess = true;
+          }
+          if (d?.status === "connected") {
+            setDbProbe({
+              status: "online",
+              latency: d.latencyMs || 320,
+              data: { message: "Database connection verified (via edge probe)" },
+            });
+            dbSuccess = true;
+          }
+        }
+      } catch (e) {
+        // ignore edge error while sleeping
+      }
+
+      if (backendSuccess && dbSuccess) break;
+
+      // Wait 3.5s before next polling attempt to allow Render container to finish boot
+      await new Promise((r) => setTimeout(r, 3500));
+    }
+
+    const totalDuration = Math.round((performance.now() - totalStart) / 1000);
+    if (totalDuration >= 5 && backendSuccess) {
+      setWakeUpTime(totalDuration);
+    }
+
+    // If still not successful after polling, set final error
+    if (!backendSuccess) {
+      setBackendProbe((prev) => ({
+        status: "error",
+        latency: 0,
+        data: null,
+        error: "Backend cold-start timed out (try clicking Run Diagnostic again)",
+      }));
+    }
+    if (!dbSuccess) {
+      setDbProbe((prev) => ({
+        status: "error",
+        latency: 0,
+        data: null,
+        error: "Database query timed out",
+      }));
+    }
+
     setLastChecked(new Date().toLocaleTimeString());
     setLoading(false);
   }, []);
