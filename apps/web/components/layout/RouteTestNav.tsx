@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuthStore } from "@/store/useAuthStore";
+import { apiFetch } from "@/lib/api";
 import {
   Map,
   ListFilter,
@@ -42,8 +43,15 @@ const ROUTES: RouteItem[] = [
 export default function RouteTestNav() {
   const pathname = usePathname();
   const user = useAuthStore((state) => state.user);
-  const [backendOnline] = useState<boolean | null>(false);
+  const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
   const [isCollapsed, setIsCollapsed] = useState(true);
+
+  useEffect(() => {
+    // Check backend health
+    apiFetch<{ success: boolean }>("/health")
+      .then(() => setBackendOnline(true))
+      .catch(() => setBackendOnline(false));
+  }, []);
 
   if (isCollapsed) {
     return (
