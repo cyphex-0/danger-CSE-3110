@@ -1,17 +1,31 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Noto_Sans_Bengali } from "next/font/google";
+import { Inter, JetBrains_Mono, Noto_Sans_Bengali, Plus_Jakarta_Sans } from "next/font/google";
+import { AntdRegistry } from "@ant-design/nextjs-registry";
 import "./globals.css";
 import "leaflet/dist/leaflet.css";
 import EmergencySosPill from "@/components/emergency/EmergencySosPill";
 import SafetyTutorialModal from "@/components/emergency/SafetyTutorialModal";
 import ServiceWorkerRegister from "@/components/pwa/ServiceWorkerRegister";
-import VisualOnlyGuard from "@/components/pwa/VisualOnlyGuard";
 import ToastContainer from "@/components/ui/ToastContainer";
 
 const inter = Inter({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-inter",
+  display: "swap",
+});
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-jakarta",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-jetbrains-mono",
   display: "swap",
 });
 
@@ -48,14 +62,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${notoSansBengali.variable}`}>
+    <html
+      lang="en"
+      className={`${inter.variable} ${plusJakartaSans.variable} ${jetbrainsMono.variable} ${notoSansBengali.variable}`}
+    >
       <body className="antialiased bg-slate-50 text-slate-900">
-        {children}
-        <VisualOnlyGuard />
-        <EmergencySosPill />
-        <SafetyTutorialModal />
-        <ServiceWorkerRegister />
-        <ToastContainer />
+        <AntdRegistry>
+          {children}
+          <EmergencySosPill />
+          <SafetyTutorialModal />
+          <ServiceWorkerRegister />
+          <ToastContainer />
+        </AntdRegistry>
       </body>
     </html>
   );
