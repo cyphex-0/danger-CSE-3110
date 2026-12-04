@@ -159,8 +159,12 @@ export function SafetyTutorialModal() {
         }
       }
 
-      if (accepted !== "true" && legacyConsent) {
-        localStorage.setItem(SAFETY_TERMS_ACCEPTED_KEY, "true");
+      if (accepted !== "true") {
+        if (legacyConsent) {
+          localStorage.setItem(SAFETY_TERMS_ACCEPTED_KEY, "true");
+        } else {
+          setIsOpen(true);
+        }
       }
     } catch {
       // localStorage disabled or restricted in private browsing
